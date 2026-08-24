@@ -42,6 +42,9 @@ type Web3ContextType = {
   chainId: number | null
   refreshBalances: () => Promise<void>
   networkName: string
+  ethBalance: string
+  dETHBalance: string
+  sETHBalance: string
 }
 
 const Web3Context = createContext<Web3ContextType>({
@@ -58,6 +61,9 @@ const Web3Context = createContext<Web3ContextType>({
   chainId: null,
   refreshBalances: async () => {},
   networkName: "",
+  ethBalance: "0",
+  dETHBalance: "0",
+  sETHBalance: "0",
 })
 
 export const useWeb3 = () => useContext(Web3Context)
@@ -74,23 +80,62 @@ export const Web3Provider: React.FC<{ children: React.ReactNode }> = ({ children
   const [chainId, setChainId] = useState<number | null>(null)
   const [networkName, setNetworkName] = useState("")
   const [hasShownConnectToast, setHasShownConnectToast] = useState(false)
+  const [ethBalance, setEthBalance] = useState("0")
+  const [dETHBalance, setDETHBalance] = useState("0")
+  const [sETHBalance, setSETHBalance] = useState("0")
 
   const { toast } = useToast()
 
-  // Function to get ETH balance directly from RPC
-  const getEthBalanceDirectly = async (address: string) => {
+  // Function to fetch all three balances
+  const fetchAllBalances = async (address: string, providerInstance?: ethers.JsonRpcProvider) => {
+    const directProvider = providerInstance || new ethers.JsonRpcProvider(HOLESKY_RPC_URL)
+    const failedBalances: string[] = []
+
+    // Fetch ETH balance
     try {
-      // Create direct RPC provider
-      const directProvider = new ethers.JsonRpcProvider(HOLESKY_RPC_URL)
-
-      // Get balance
-      const balance = await directProvider.getBalance(address)
-      console.log("Direct ETH Balance check:", ethers.formatEther(balance), "ETH")
-
-      return ethers.formatEther(balance)
+      const ethBal = await directProvider.getBalance(address)
+      const formattedEth = ethers.formatEther(ethBal)
+      setEthBalance(formattedEth)
+      console.log("ETH Balance:", formattedEth)
     } catch (error) {
-      console.error("Error getting direct ETH balance:", error)
-      return "0"
+      console.error("Error fetching ETH balance:", error)
+      setEthBalance("0")
+      failedBalances.push("ETH")
+    }
+
+    // Fetch dETH balance
+    try {
+      const dETH = new ethers.Contract(DETH_ADDRESS, dETHAbi, directProvider)
+      const dETHBal = await dETH.balanceOf(address)
+      const formattedDETH = ethers.formatEther(dETHBal)
+      setDETHBalance(formattedDETH)
+      console.log("dETH Balance:", formattedDETH)
+    } catch (error) {
+      console.error("Error fetching dETH balance:", error)
+      setDETHBalance("0")
+      failedBalances.push("dETH")
+    }
+
+    // Fetch sETH balance
+    try {
+      const sETH = new ethers.Contract(SETH_ADDRESS, sETHAbi, directProvider)
+      const sETHBal = await sETH.balanceOf(address)
+      const formattedSETH = ethers.formatEther(sETHBal)
+      setSETHBalance(formattedSETH)
+      console.log("sETH Balance:", formattedSETH)
+    } catch (error) {
+      console.error("Error fetching sETH balance:", error)
+      setSETHBalance("0")
+      failedBalances.push("sETH")
+    }
+
+    // Show toast if any balance fetch failed
+    if (failedBalances.length > 0) {
+      toast({
+        title: "Balance Fetch Failed",
+        description: `Failed to fetch balances for: ${failedBalances.join(", ")}`,
+        variant: "destructive",
+      })
     }
   }
 
@@ -226,26 +271,8 @@ export const Web3Provider: React.FC<{ children: React.ReactNode }> = ({ children
           })
         }
 
-        // Get ETH balance directly from RPC
-        const directBalance = await getEthBalanceDirectly(userAddress)
-        console.log("Set ETH balance to:", directBalance)
-
-        // Get dETH and sETH balances if contracts are available
-        try {
-          const dETH = new ethers.Contract(DETH_ADDRESS, dETHAbi, directProvider)
-          const dETHBal = await dETH.balanceOf(userAddress)
-          console.log("dETH balance:", ethers.formatEther(dETHBal))
-        } catch (error) {
-          console.error("Error getting dETH balance:", error)
-        }
-
-        try {
-          const sETH = new ethers.Contract(SETH_ADDRESS, sETHAbi, directProvider)
-          const sETHBal = await sETH.balanceOf(userAddress)
-          console.log("sETH balance:", ethers.formatEther(sETHBal))
-        } catch (error) {
-          console.error("Error getting sETH balance:", error)
-        }
+        // Fetch all balances
+        await fetchAllBalances(userAddress, directProvider)
 
         // Only show toast when first connected
         if (!hasShownConnectToast) {
@@ -286,37 +313,8 @@ export const Web3Provider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshBalances = async () => {
     if (account) {
-      try {
-        console.log("Refreshing balances for account:", account)
-
-        // Get ETH balance directly from RPC
-        const directBalance = await getEthBalanceDirectly(account)
-        console.log("Updated ETH balance:", directBalance)
-
-        // Get dETH balance if contract is available
-        if (provider) {
-          try {
-            const dETH = new ethers.Contract(DETH_ADDRESS, dETHAbi, provider)
-            const dETHBal = await dETH.balanceOf(account)
-            console.log("Updated dETH balance:", ethers.formatEther(dETHBal))
-          } catch (error) {
-            console.error("Error refreshing dETH balance:", error)
-          }
-        }
-
-        // Get sETH balance if contract is available
-        if (provider) {
-          try {
-            const sETH = new ethers.Contract(SETH_ADDRESS, sETHAbi, provider)
-            const sETHBal = await sETH.balanceOf(account)
-            console.log("Updated sETH balance:", ethers.formatEther(sETHBal))
-          } catch (error) {
-            console.error("Error refreshing sETH balance:", error)
-          }
-        }
-      } catch (error) {
-        console.error("Error refreshing balances:", error)
-      }
+      console.log("Refreshing balances for account:", account)
+      await fetchAllBalances(account, provider || undefined)
     }
   }
 
@@ -327,16 +325,14 @@ export const Web3Provider: React.FC<{ children: React.ReactNode }> = ({ children
         console.log("Account changed:", accounts)
         if (accounts.length > 0) {
           setAccount(accounts[0])
-
-          // Get ETH balance directly from RPC
-          const directBalance = await getEthBalanceDirectly(accounts[0])
-          console.log("Updated ETH balance after account change:", directBalance)
-
-          refreshBalances()
+          await fetchAllBalances(accounts[0])
         } else {
           setAccount(null)
           setIsConnected(false)
           setHasShownConnectToast(false)
+          setEthBalance("0")
+          setDETHBalance("0")
+          setSETHBalance("0")
         }
       })
 
@@ -359,9 +355,7 @@ export const Web3Provider: React.FC<{ children: React.ReactNode }> = ({ children
           setNetworkName("Connected")
           if (account) {
             // If there's already a connected account, refresh data
-            const directBalance = await getEthBalanceDirectly(account)
-            console.log("Updated ETH balance after chain change:", directBalance)
-            refreshBalances()
+            await fetchAllBalances(account)
           }
         }
       })
@@ -430,6 +424,9 @@ export const Web3Provider: React.FC<{ children: React.ReactNode }> = ({ children
         chainId,
         refreshBalances,
         networkName,
+        ethBalance,
+        dETHBalance,
+        sETHBalance,
       }}
     >
       {children}

@@ -27,6 +27,9 @@ export function Navbar() {
     isConnected,
     networkName,
     refreshBalances,
+    ethBalance,
+    dETHBalance,
+    sETHBalance,
   } = useWeb3()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
@@ -181,7 +184,22 @@ export function Navbar() {
                           {account ? `${account.substring(0, 6)}...${account.substring(account.length - 4)}` : ""}
                         </div>
 
-                      
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel>Wallet Balances</DropdownMenuLabel>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium text-lightblue-700">ETH</span>
+                            <span className="text-sm font-mono text-lightblue-900">{formatBalance(ethBalance)}</span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium text-lightblue-700">dETH</span>
+                            <span className="text-sm font-mono text-lightblue-900">{formatBalance(dETHBalance)}</span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium text-lightblue-700">sETH</span>
+                            <span className="text-sm font-mono text-lightblue-900">{formatBalance(sETHBalance)}</span>
+                          </div>
+                        </div>
                       </div>
 
                       <DropdownMenuSeparator />
@@ -224,6 +242,20 @@ export function Navbar() {
                   <DropdownMenuContent align="end" className="w-56">
                     <DropdownMenuLabel>Wallet Balances</DropdownMenuLabel>
                     <DropdownMenuSeparator />
+                    <div className="px-2 py-2 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-lightblue-700">ETH</span>
+                        <span className="text-sm font-mono text-lightblue-900">{formatBalance(ethBalance)}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-lightblue-700">dETH</span>
+                        <span className="text-sm font-mono text-lightblue-900">{formatBalance(dETHBalance)}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-lightblue-700">sETH</span>
+                        <span className="text-sm font-mono text-lightblue-900">{formatBalance(sETHBalance)}</span>
+                      </div>
+                    </div>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={disconnectWallet} className="cursor-pointer text-red-500">
                       <LogOut className="mr-2 h-4 w-4" />
